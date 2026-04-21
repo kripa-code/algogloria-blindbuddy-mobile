@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BlindBuddy — AI Navigation Assistant</title>
+  <meta name="description" content="Real-time AI-powered navigation assistant for visually impaired users. Uses your camera, GPS, and voice to guide you safely." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@400;600;800&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Design System ─────────────────────────────────── */
+    :root {
+      --bg-base:     #020617;
+      --bg-surface:  #0f172a;
+      --bg-card:     rgba(30, 41, 59, 0.7);
+      --border-soft: rgba(255, 255, 255, 0.08);
+      --border-hard: rgba(255, 255, 255, 0.15);
+      
+      --accent:      #6366f1; /* Indigo */
+      --accent-glow: rgba(99, 102, 241, 0.3);
+      --secondary:   #0ea5e9; /* Sky */
+      
+      --success:     #10b981;
+      --warning:     #f59e0b;
+      --danger:      #ef4444;
+      
+      --text-main:   #f8fafc;
+      --text-muted:  #94a3b8;
+      --text-dim:    #64748b;
+      
+      --radius-sm:   8px;
+      --radius-md:   16px;
+      --radius-lg:   24px;
+      
+      --glass:       blur(12px) saturate(180%);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: var(--bg-base);
+      color: var(--text-main);
+      min-height: 100vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    h1, h2, h3, .logo { font-family: 'Outfit', sans-serif; }
+
+    /* ── Layout ────────────────────────────────────────── */
+    #app {
+      display: grid;
+      grid-template-columns: 400px 1fr;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* ── Sidebar ───────────────────────────────────────── */
+    aside {
+      background: var(--bg-surface);
+      border-right: 1px solid var(--border-soft);
+      display: flex;
+      flex-direction: column;
+      z-index: 50;
+      box-shadow: 20px 0 50px rgba(0,0,0,0.5);
+    }
+
+    header {
+      padding: 32px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 1.5rem;
+      font-weight: 800;
+      background: linear-gradient(to right, #fff, #94a3b8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .logo span { font-size: 1.8rem; -webkit-text-fill-color: initial; }
+
+    #status-indicator {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border-soft);
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    #status-indicator.online .dot { background: var(--success); box-shadow: 0 0 10px var(--success); }
+    #status-indicator.offline .dot { background: var(--danger); }
+    .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-dim); transition: 0.3s; }
+
+    .scroll-area {
+      flex: 1;
+      padding: 0 24px 24px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ── Components ────────────────────────────────────── */
+    .card {
+      background: var(--bg-card);
+      backdrop-filter: var(--glass);
+      border: 1px solid var(--border-soft);
+      border-radius: var(--radius-md);
+      padding: 20px;
+      transition: border-color 0.3s, transform 0.3s;
+    }
+    .card:hover { border-color: var(--border-hard); }
+
+    .label {
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--text-dim);
+      margin-bottom: 12px;
+      display: block;
+    }
+
+    /* Search Input */
+    .search-box {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .input-wrapper {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .input-wrapper i {
+      position: absolute;
+      left: 14px;
+      color: var(--text-dim);
+      font-size: 1.1rem;
+    }
+    input[type="text"] {
+      width: 100%;
+      background: rgba(15, 23, 42, 0.6);
+      border: 1px solid var(--border-soft);
+      border-radius: 12px;
+      padding: 14px 14px 14px 44px;
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.95rem;
+      outline: none;
+      transition: all 0.3s;
+    }
+    input[type="text"]:focus {
+      border-color: var(--accent);
+      background: rgba(15, 23, 42, 0.9);
+      box-shadow: 0 0 0 4px var(--accent-glow);
+    }
+
+    .btn-group { display: flex; gap: 8px; margin-top: 4px; }
+    
+    button {
+      cursor: pointer;
+      font-family: 'Outfit', sans-serif;
+      font-weight: 600;
+      border: none;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      flex: 1;
+      background: var(--accent);
+      color: #fff;
+      padding: 14px;
+      border-radius: 12px;
+      font-size: 1rem;
+      box-shadow: 0 4px 12px var(--accent-glow);
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 20px var(--accent-glow); filter: brightness(1.1); }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+    .btn-secondary {
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border-soft);
+      color: var(--text-main);
+      padding: 12px;
+      border-radius: 12px;
+    }
+    .btn-secondary:hover { background: rgba(255,255,255,0.1); border-color: var(--border-hard); }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.1);
+      border: 1px solid rgba(239, 68, 68, 0.2);
+      color: var(--danger);
+      width: 100%;
+      padding: 12px;
+      border-radius: 12px;
+      margin-top: 8px;
+    }
+    .btn-danger:hover { background: rgba(239, 68, 68, 0.2); border-color: var(--danger); }
+
+    /* Urgency Banner */
+    #guidance-panel {
+      padding: 16px;
+      border-radius: var(--radius-md);
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+      border-left: 4px solid var(--accent);
+      background: rgba(99, 102, 241, 0.05);
+    }
+    #guidance-panel.low    { border-left-color: var(--success); background: rgba(16, 185, 129, 0.05); }
+    #guidance-panel.medium { border-left-color: var(--warning); background: rgba(245, 158, 11, 0.05); }
+    #guidance-panel.high   { border-left-color: var(--danger);  background: rgba(239, 68, 68, 0.08); 
+                             animation: pulse-danger 2s infinite; }
+
+    @keyframes pulse-danger {
+      0%, 100% { box-shadow: inset 0 0 0 rgba(239,68,68,0); }
+      50% { box-shadow: inset 0 0 20px rgba(239,68,68,0.2); }
+    }
+
+    .guidance-icon { font-size: 1.5rem; line-height: 1; margin-top: 2px; }
+    .guidance-content { flex: 1; }
+    .guidance-title { font-size: 0.75rem; font-weight: 800; text-transform: uppercase; color: var(--text-dim); margin-bottom: 4px; }
+    .guidance-msg { font-size: 1rem; font-weight: 500; line-height: 1.5; color: var(--text-main); }
+
+    /* List Items */
+    .list-container {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .item {
+      padding: 12px;
+      background: rgba(255,255,255,0.03);
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.85rem;
+      transition: 0.2s;
+    }
+    .item:hover { background: rgba(255,255,255,0.06); border-color: var(--border-hard); }
+
+    .item-icon {
+      width: 32px; height: 32px;
+      background: rgba(99, 102, 241, 0.1);
+      color: var(--accent);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .item-body { flex: 1; }
+    .item-name { font-weight: 600; color: var(--text-main); }
+    .item-sub  { font-size: 0.75rem; color: var(--text-dim); }
+
+    .badge {
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 0.65rem;
+      font-weight: 800;
+      text-transform: uppercase;
+    }
+    .badge-high   { background: rgba(239, 68, 68, 0.2); color: var(--danger); }
+    .badge-medium { background: rgba(245, 158, 11, 0.2); color: var(--warning); }
+    .badge-low    { background: rgba(16, 185, 129, 0.2); color: var(--success); }
+
+    /* Steps */
+    .step {
+      display: flex;
+      gap: 16px;
+      padding: 12px;
+      border-radius: 12px;
+      position: relative;
+    }
+    .step::before {
+      content: '';
+      position: absolute;
+      left: 21px; top: 36px; bottom: -20px;
+      width: 2px; background: var(--border-soft);
+    }
+    .step:last-child::before { display: none; }
+
+    .step-num {
+      width: 14px; height: 14px;
+      border-radius: 50%;
+      background: var(--bg-surface);
+      border: 2px solid var(--border-hard);
+      z-index: 1;
+      margin-top: 4px;
+      transition: 0.3s;
+    }
+    .step.active .step-num { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    .step.active .step-text { color: var(--text-main); font-weight: 600; }
+    .step.done .step-num { background: var(--success); border-color: var(--success); opacity: 0.5; }
+    .step.done .step-text { color: var(--text-dim); text-decoration: line-through; opacity: 0.5; }
+    
+    .step-text { font-size: 0.85rem; color: var(--text-muted); line-height: 1.4; flex: 1; }
+
+    /* GPS */
+    .gps-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    .gps-val {
+      background: rgba(0,0,0,0.2);
+      padding: 8px;
+      border-radius: 8px;
+      text-align: center;
+    }
+    .gps-val span { display: block; font-size: 0.65rem; color: var(--text-dim); text-transform: uppercase; font-weight: 700; margin-bottom: 2px; }
+    .gps-val strong { font-size: 0.85rem; color: var(--secondary); font-family: monospace; }
+
+    /* ── Main View ─────────────────────────────────────── */
+    main {
+      position: relative;
+      background: #000;
+      overflow: hidden;
+      display: grid;
+      grid-template-rows: 1fr 360px; /* Map on top, Camera on bottom */
+    }
+
+    #map {
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    /* ── Vision Section ────────────────────────────────── */
+    .vision-section {
+      background: #000;
+      border-top: 1px solid var(--border-hard);
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr 300px; /* Video on left, Info on right */
+      z-index: 10;
+      overflow: hidden;
+    }
+
+    .video-container {
+      position: relative;
+      background: #0a0a0a;
+      height: 100%;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #camera-video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    #canvas-overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+    #canvas-capture { display: none; }
+
+    .vision-overlay {
+      position: absolute;
+      top: 16px; left: 16px;
+      pointer-events: none;
+    }
+    .vision-tag {
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(4px);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.7rem;
+      font-weight: 800;
+      color: #fff;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      border: 1px solid rgba(255,255,255,0.1);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .vision-tag .live-dot { width: 8px; height: 8px; background: var(--danger); border-radius: 50%; animation: pulse 1s infinite; }
+
+    .vision-info {
+      padding: 20px 18px;
+      background: var(--bg-surface);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border-left: 1px solid var(--border-soft);
+      overflow: hidden;
+    }
+
+    .vision-header {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .vision-title {
+      font-family: 'Outfit', sans-serif;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .engine-status {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .progress-hud { position: relative; width: 44px; height: 44px; }
+    .progress-hud svg { transform: rotate(-90deg); }
+    .progress-hud circle { fill: none; stroke-width: 3; }
+    .progress-hud .track { stroke: rgba(255,255,255,0.1); }
+    .progress-hud .fill {
+      stroke: var(--accent);
+      stroke-linecap: round;
+      stroke-dasharray: 100;
+      stroke-dashoffset: 100;
+      transition: stroke-dashoffset 1.5s linear;
+    }
+
+    .status-labels { display: flex; flex-direction: column; }
+    .status-labels span { font-size: 0.65rem; text-transform: uppercase; color: var(--text-dim); font-weight: 700; }
+    .status-labels strong { font-size: 0.9rem; color: var(--text-main); font-family: 'Outfit'; }
+
+    .vision-controls {
+      display: flex;
+      gap: 8px;
+      flex-direction: column;
+    }
+
+    .btn-vision {
+      flex: 1;
+      padding: 11px 10px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid var(--border-soft);
+      color: var(--text-main);
+      font-size: 0.82rem;
+      text-align: center;
+    }
+    .btn-vision:hover { background: rgba(255,255,255,0.1); border-color: var(--accent); }
+    .btn-vision.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+    /* Floating Voice Button */
+    #mic-trigger {
+      position: fixed;
+      bottom: 32px;
+      left: 432px; /* Next to sidebar */
+      width: 72px; height: 72px;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #fff;
+      font-size: 1.8rem;
+      box-shadow: 0 12px 30px var(--accent-glow);
+      z-index: 1000;
+      border: 4px solid var(--bg-base);
+    }
+    #mic-trigger:hover { transform: scale(1.1) translateY(-4px); }
+    #mic-trigger.recording {
+      background: var(--danger);
+      animation: mic-pulse 1.2s infinite;
+    }
+
+    @keyframes mic-pulse {
+      0% { box-shadow: 0 0 0 0 rgba(239,68,68,0.7); }
+      70% { box-shadow: 0 0 0 20px rgba(239,68,68,0); }
+      100% { box-shadow: 0 0 0 0 rgba(239,68,68,0); }
+    }
+
+    /* ── Utilities ─────────────────────────────────────── */
+    .empty-state {
+      padding: 32px;
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 0.85rem;
+      border: 1px dashed var(--border-soft);
+      border-radius: 12px;
+    }
+
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-soft); border-radius: 10px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--border-hard); }
+
+    /* Autocomplete */
+    .pac-container {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-hard);
+      border-radius: 12px;
+      margin-top: 8px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+      font-family: inherit;
+    }
+    .pac-item { padding: 12px; color: var(--text-muted); border-top: 1px solid var(--border-soft); cursor: pointer; }
+    .pac-item:hover { background: rgba(255,255,255,0.05); }
+    .pac-item-query { font-size: 0.95rem; color: #fff; font-weight: 600; }
+    .pac-icon { display: none; }
+
+    /* Camera offline placeholder */
+    .video-container::before {
+      content: '📷';
+      font-size: 3rem;
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      opacity: 0.15;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .video-container.live::before { display: none; }
+
+    /* ── Responsive ────────────────────────────────────── */
+    @media (max-width: 1200px) {
+      .vision-section { grid-template-columns: 1fr 260px; }
+    }
+    @media (max-width: 1000px) {
+      #app { grid-template-columns: 1fr; }
+      aside { width: 100%; height: auto; position: relative; box-shadow: none; }
+      main { grid-template-rows: 1fr 320px; }
+      .vision-section { grid-template-columns: 1fr 220px; }
+      #mic-trigger { left: auto; right: 24px; bottom: 200px; }
+    }
+    @media (max-width: 700px) {
+      main { grid-template-rows: 1fr 420px; }
+      .vision-section { grid-template-columns: 1fr; grid-template-rows: 1fr 140px; }
+      .vision-info { border-left: none; border-top: 1px solid var(--border-soft); padding: 14px; }
+      .vision-controls { flex-direction: row; }
+    }
+  </style>
+</head>
+<body>
+
+<div id="app">
+  <!-- ── Sidebar ── -->
+  <aside>
+    <header>
+      <div class="logo"><span>🦯</span> BlindBuddy</div>
+      <div id="status-indicator" class="online">
+        <div class="dot"></div>
+        <span id="status-text">Connected</span>
+      </div>
+    </header>
+
+    <div class="scroll-area">
+      <!-- Destination Card -->
+      <div class="card">
+        <span class="label">Navigation</span>
+        <div class="search-box">
+          <div class="input-wrapper">
+            <i>📍</i>
+            <input type="text" id="destination-input" placeholder="Search destination..." />
+          </div>
+          <div class="btn-group">
+            <button class="btn-primary" id="start-btn">Start Guidance</button>
+            <button class="btn-secondary" id="mic-dest-btn" title="Speak destination">🎙️</button>
+          </div>
+          <button class="btn-danger" id="stop-btn" style="display:none">Stop Navigation</button>
+        </div>
+      </div>
+
+      <!-- Guidance Panel -->
+      <div id="guidance-panel" class="low">
+        <div class="guidance-icon">✨</div>
+        <div class="guidance-content">
+          <div class="guidance-title">Status</div>
+          <div class="guidance-msg" id="guidance-text">Ready to assist. Where would you like to go?</div>
+        </div>
+      </div>
+
+      <!-- Detections Card -->
+      <div class="card">
+        <span class="label">Visual Awareness</span>
+        <div id="detections-list" class="list-container">
+          <div class="empty-state">No objects detected in view</div>
+        </div>
+      </div>
+
+      <!-- Steps Card -->
+      <div class="card">
+        <span class="label">Route Guidance</span>
+        <div id="steps-list" class="list-container">
+          <div class="empty-state">Enter a destination to see steps</div>
+        </div>
+      </div>
+
+      <!-- GPS Card -->
+      <div class="card">
+        <span class="label">Core Telemetry</span>
+        <div class="gps-grid">
+          <div class="gps-val"><span>Latitude</span><strong id="gps-lat">0.0000</strong></div>
+          <div class="gps-val"><span>Longitude</span><strong id="gps-lng">0.0000</strong></div>
+          <div class="gps-val"><span>Accuracy</span><strong id="gps-acc">±0m</strong></div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ── Main View ── -->
+  <main>
+    <div id="map"></div>
+
+    <!-- Vision Section -->
+    <div class="vision-section">
+      <div class="video-container">
+        <video id="camera-video" autoplay muted playsinline></video>
+        <canvas id="canvas-overlay"></canvas>
+        <canvas id="canvas-capture"></canvas>
+        
+        <div class="vision-overlay">
+          <div class="vision-tag"><div class="live-dot"></div> Live Vision Engine</div>
+        </div>
+      </div>
+
+      <div class="vision-info">
+        <div class="vision-header">
+          <div class="vision-title">AI Awareness</div>
+          <div class="engine-status">
+            <div class="progress-hud">
+              <svg width="44" height="44" viewBox="0 0 36 36">
+                <circle class="track" cx="18" cy="18" r="15.9" />
+                <circle class="fill" id="ring-fill" cx="18" cy="18" r="15.9" />
+              </svg>
+            </div>
+            <div class="status-labels">
+              <span>Reasoning Status</span>
+              <strong id="ring-label-text">Standby</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="vision-controls">
+          <button class="btn-vision" id="cam-toggle-btn">Start Camera</button>
+          <button class="btn-vision" id="cam-flip-btn">Flip View</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Floating Action Button -->
+<button id="mic-trigger" title="Voice Assistant (Hold)">🎙️</button>
+
+<script>
+// ════════════════════════════════════════════════════════
+//  BlindBuddy Web Client — Redesigned
+// ════════════════════════════════════════════════════════
+const API  = `${location.protocol}//${location.host}`;
+const WS   = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/session`;
+console.log('📡 WebSocket Target:', WS);
+
+// ── State ────────────────────────────────────────────────
+let googleMapsKey  = '';
+let map            = null;
+let directionsRenderer = null;
+let userMarker     = null;
+let ws             = null;
+let stream         = null;
+let facingMode     = 'environment';
+let frameTimer     = null;
+let stepIndex      = 0;
+let steps          = [];
+let gpsPos         = { lat: 0, lng: 0 };
+let navigating     = false;
+let ringAnimFrame  = null;
+let mediaRecorder  = null;
+let audioChunks    = [];
+
+// ── DOM refs ─────────────────────────────────────────────
+const statusIndicator = document.getElementById('status-indicator');
+const statusText      = document.getElementById('status-text');
+const destInput       = document.getElementById('destination-input');
+const startBtn        = document.getElementById('start-btn');
+const stopBtn         = document.getElementById('stop-btn');
+const guidanceEl      = document.getElementById('guidance-text');
+const guidancePanel   = document.getElementById('guidance-panel');
+const detectList      = document.getElementById('detections-list');
+const stepsList       = document.getElementById('steps-list');
+const gpsLatEl        = document.getElementById('gps-lat');
+const gpsLngEl        = document.getElementById('gps-lng');
+const gpsAccEl        = document.getElementById('gps-acc');
+const video           = document.getElementById('camera-video');
+const canvas          = document.getElementById('canvas-capture');
+const ctx             = canvas.getContext('2d');
+const overlay         = document.getElementById('canvas-overlay');
+const octx            = overlay.getContext('2d');
+const ringFill        = document.getElementById('ring-fill');
+const ringLabel       = document.getElementById('ring-label-text');
+const camToggleBtn    = document.getElementById('cam-toggle-btn');
+const camFlipBtn      = document.getElementById('cam-flip-btn');
+const micBtn          = document.getElementById('mic-trigger');
+const micDestBtn      = document.getElementById('mic-dest-btn');
+
+// ── Init ─────────────────────────────────────────────────
+(async function init() {
+  setStatus('Connecting...', 'offline');
+  try {
+    const cfg = await fetch(`${API}/config`).then(r => r.json());
+    googleMapsKey = cfg.google_maps_api_key;
+    loadGoogleMaps(googleMapsKey);
+  } catch(e) {
+    setStatus('Offline', 'offline');
+    console.error(e);
+    return;
+  }
+  startGPS();
+  connectWS();
+  // Auto-start camera so object detection is live immediately
+  startCamera();
+})();
+
+// ── Status indicator ─────────────────────────────────────
+function setStatus(msg, level = 'online') {
+  statusText.textContent = msg;
+  statusIndicator.className = level;
+}
+
+// ── Google Maps loader ───────────────────────────────────
+function loadGoogleMaps(key) {
+  if (!key || key.includes('your_')) {
+    document.getElementById('map').innerHTML =
+      `<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#94a3b8;flex-direction:column;gap:12px;background:#020617">
+        <span style="font-size:3rem">🗺️</span>
+        <span style="font-weight:600">Maps Disabled</span>
+        <span style="font-size:0.8rem;opacity:0.6">Add Google Maps API key to .env</span>
+       </div>`;
+    setStatus('No Maps Key', 'offline');
+    return;
+  }
+  const script = document.createElement('script');
+  script.src = `https://maps.googleapis.com/maps/api/js?key=${key}&callback=initMap&libraries=places`;
+  script.async = true;
+  document.head.appendChild(script);
+}
+
+window.initMap = function() {
+  const center = { lat: gpsPos.lat || 28.6139, lng: gpsPos.lng || 77.2090 };
+  map = new google.maps.Map(document.getElementById('map'), {
+    center,
+    zoom: 16,
+    mapTypeId: 'roadmap',
+    styles: darkMapStyles(),
+    disableDefaultUI: false,
+    zoomControl: true,
+    mapTypeControl: false,
+    streetViewControl: false,
+    fullscreenControl: true,
+  });
+  directionsRenderer = new google.maps.DirectionsRenderer({
+    map,
+    suppressMarkers: false,
+    polylineOptions: { strokeColor: '#6366f1', strokeWeight: 6, strokeOpacity: 0.8 }
+  });
+  userMarker = new google.maps.Marker({
+    map,
+    position: center,
+    icon: { 
+      path: google.maps.SymbolPath.CIRCLE, scale: 10,
+      fillColor: '#6366f1', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 
+    }
+  });
+  
+  const autocomplete = new google.maps.places.Autocomplete(destInput);
+  autocomplete.bindTo('bounds', map);
+  autocomplete.addListener('place_changed', () => {
+    if (autocomplete.getPlace().geometry) startNavigation();
+  });
+  
+  setStatus('Ready', 'online');
+};
+
+// ── GPS ──────────────────────────────────────────────────
+function startGPS() {
+  if (!navigator.geolocation) return;
+  navigator.geolocation.watchPosition(pos => {
+    gpsPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+    gpsLatEl.textContent = pos.coords.latitude.toFixed(5);
+    gpsLngEl.textContent = pos.coords.longitude.toFixed(5);
+    gpsAccEl.textContent = `±${Math.round(pos.coords.accuracy)}m`;
+    if (userMarker) userMarker.setPosition(gpsPos);
+    if (map && !navigating) map.panTo(gpsPos);
+  }, null, { enableHighAccuracy: true });
+}
+
+// ── WebSocket ────────────────────────────────────────────
+function connectWS() {
+  ws = new WebSocket(WS);
+  ws.onopen  = () => setStatus('Connected', 'online');
+  ws.onclose = () => { setStatus('Reconnecting', 'offline'); setTimeout(connectWS, 3000); };
+  ws.onmessage = e => handleWSMessage(JSON.parse(e.data));
+}
+
+function handleWSMessage(msg) {
+  if (msg.type === 'arrived') {
+    speak('You have arrived at your destination!');
+    setGuidance('🎉 Arrived!', 'low', '✨');
+    stopNavigation();
+    return;
+  }
+
+  // Fast lane response: YOLO-only detections — update overlay immediately
+  if (msg.type === 'detections') {
+    isSendingDetect = false; // Release the in-flight guard
+    renderOverlay(msg.detections || []);
+    renderDetections(msg.detections || []);
+    return;
+  }
+
+  // Slow lane response: full guidance pipeline
+  if (msg.type === 'guidance') {
+    isSendingGuidance = false; // Release the in-flight guard
+    const { text, urgency, audio, detections, step_info } = msg;
+    console.log('💡 Guidance received:', text);
+    setGuidance(text, urgency);
+    if (step_info && step_info.advance) {
+      stepIndex = (step_info.next_step_index ?? stepIndex + 1);
+      renderSteps(steps, stepIndex);
+    }
+    if (audio) playBase64Audio(audio);
+  }
+}
+
+// ── Navigation ───────────────────────────────────────────
+startBtn.addEventListener('click', startNavigation);
+stopBtn.addEventListener('click', stopNavigation);
+destInput.addEventListener('keydown', e => { if (e.key === 'Enter') startNavigation(); });
+
+async function startNavigation() {
+  const dest = destInput.value.trim();
+  if (!dest || !gpsPos.lat) return;
+
+  startBtn.disabled = true;
+  setStatus('Routing...', 'online');
+
+  try {
+    const res = await fetch(`${API}/navigate/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ destination: dest, lat: gpsPos.lat, lng: gpsPos.lng })
+    }).then(r => r.json());
+
+    if (!res.route) throw new Error(res.detail || 'Route error');
+
+    steps = res.route.steps || [];
+    stepIndex = 0;
+    navigating = true;
+
+    renderSteps(steps, 0);
+    renderRouteOnMap(res.route);
+    setGuidance(res.message, 'low', '🚀');
+    speak(res.message);
+
+    stopBtn.style.display = 'block';
+    startBtn.style.display = 'none';
+    startBtn.disabled = false;
+
+    // Camera should already be live; ensure frame loop is running
+    if (!stream) startCamera();
+    else if (!frameTimer) startFrameLoop();
+  } catch(err) {
+    setGuidance('Route Error: ' + err.message, 'high', '🚨');
+    startBtn.disabled = false;
+  }
+}
+
+function stopNavigation() {
+  navigating = false;
+  stopFrameLoops();
+  stopCamera();
+  stopBtn.style.display = 'none';
+  startBtn.style.display = 'flex';
+  setGuidance('Navigation stopped.', 'low', '✨');
+  renderSteps([], 0);
+  if (directionsRenderer) directionsRenderer.setDirections({routes: []});
+}
+
+// ── Vision Engine — Two-Tier Pipeline ───────────────────
+//  Fast lane  (300 ms) : YOLO only → updates overlay in real-time, no blink
+//  Slow lane  (3 000ms): Full pipeline (LLM + TTS) → updates guidance text/audio
+let detectTimer   = null;
+let guidanceTimer = null;
+let isSendingDetect  = false; // guard: skip if previous detect hasn't returned
+let isSendingGuidance = false;
+
+function startFrameLoop() {
+  if (detectTimer) return; // Already running
+
+  // Fast detection loop
+  detectTimer = setInterval(() => {
+    if (!stream) { stopFrameLoops(); return; }
+    sendDetectFrame();
+  }, 300);
+
+  // Slow guidance loop (starts after a short delay so detect runs first)
+  guidanceTimer = setInterval(() => {
+    if (!stream) return;
+    sendGuidanceFrame();
+    animateRing();
+  }, 3000);
+
+  // Kick off immediately
+  sendDetectFrame();
+  animateRing();
+}
+
+function stopFrameLoops() {
+  clearInterval(detectTimer);  detectTimer   = null;
+  clearInterval(guidanceTimer); guidanceTimer = null;
+}
+
+// Fast: only YOLO detection, returns {type:"detections", detections:[...]}
+function sendDetectFrame() {
+  if (isSendingDetect) return; // Previous request still in-flight, skip this tick
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  const b64 = captureFrame();
+  if (!b64) return;
+  isSendingDetect = true;
+  ws.send(JSON.stringify({ type: 'detect', image: b64 }));
+}
+
+// Slow: full pipeline — LLM reasoning + TTS audio
+function sendGuidanceFrame() {
+  if (isSendingGuidance) return;
+  if (!ws || ws.readyState !== WebSocket.OPEN) return;
+  const b64 = captureFrame();
+  if (!b64) return;
+  isSendingGuidance = true;
+  console.log('🚀 Sending guidance frame...');
+  ws.send(JSON.stringify({
+    type: 'frame',
+    image: b64,
+    lat: gpsPos.lat, lng: gpsPos.lng,
+    step_index: stepIndex, steps,
+    nav_instruction: steps[stepIndex]?.text || 'Continue forward.'
+  }));
+  ringLabel.textContent = 'Processing';
+}
+
+// Capture dimensions — must match what YOLO sees on the backend
+const CAPTURE_W = 640;
+const CAPTURE_H = 480;
+
+function captureFrame() {
+  if (!stream || !video.videoWidth) return '';
+  canvas.width  = CAPTURE_W;
+  canvas.height = CAPTURE_H;
+  ctx.drawImage(video, 0, 0, CAPTURE_W, CAPTURE_H);
+  return canvas.toDataURL('image/jpeg', 0.8).split(',')[1];
+}
+
+function animateRing() {
+  const circumference = 100;
+  let start = null;
+  const duration = 1500;
+  function step(ts) {
+    if (!start) start = ts;
+    const progress = Math.min((ts - start) / duration, 1);
+    ringFill.style.strokeDashoffset = circumference * (1 - progress);
+    if (progress < 1) ringAnimFrame = requestAnimationFrame(step);
+    else ringLabel.textContent = 'Active';
+  }
+  cancelAnimationFrame(ringAnimFrame);
+  ringAnimFrame = requestAnimationFrame(step);
+}
+
+// ── UI Rendering ─────────────────────────────────────────
+function setGuidance(text, urgency = 'low', icon = '') {
+  guidancePanel.className = urgency || 'low';
+  guidancePanel.querySelector('.guidance-icon').textContent = icon || (urgency === 'high' ? '🚨' : urgency === 'medium' ? '⚠️' : '✨');
+  guidanceEl.textContent = text;
+}
+
+function renderDetections(dets) {
+  if (!dets.length) {
+    detectList.innerHTML = `<div class="empty-state">No objects detected</div>`;
+    return;
+  }
+  detectList.innerHTML = dets.map(d => `
+    <div class="item">
+      <div class="item-icon">${d.object === 'door' ? '🚪' : '📦'}</div>
+      <div class="item-body">
+        <div class="item-name">${d.object}</div>
+        <div class="item-sub">${d.direction} · ${d.distance}</div>
+      </div>
+      <span class="badge badge-${(d.distance_m < 1.5) ? 'high' : (d.distance_m < 3) ? 'medium' : 'low'}">
+        ${d.distance_m < 1.5 ? 'Critical' : d.distance_m < 3 ? 'Near' : 'Safe'}
+      </span>
+    </div>`
+  ).join('');
+}
+
+function renderOverlay(detections) {
+  // Match overlay canvas to the actual displayed video size
+  const displayW = video.videoWidth  || CAPTURE_W;
+  const displayH = video.videoHeight || CAPTURE_H;
+  overlay.width  = displayW;
+  overlay.height = displayH;
+
+  // Always clear — removes stale boxes even when no detections come in
+  octx.clearRect(0, 0, displayW, displayH);
+
+  // Scale factors: YOLO bbox coords are in CAPTURE space, we draw in display space
+  const scaleX = displayW / CAPTURE_W;
+  const scaleY = displayH / CAPTURE_H;
+
+  detections.forEach(d => {
+    if (!d.bbox) return;
+
+    const sx = d.bbox.x * scaleX;
+    const sy = d.bbox.y * scaleY;
+    const sw = d.bbox.w * scaleX;
+    const sh = d.bbox.h * scaleY;
+
+    const color = d.object === 'door'       ? '#0ea5e9'
+                : d.distance_m < 1.5        ? '#ef4444'
+                : d.distance_m < 3          ? '#f59e0b'
+                :                             '#6366f1';
+
+    // Bounding box
+    octx.strokeStyle = color;
+    octx.lineWidth   = 3;
+    octx.strokeRect(sx, sy, sw, sh);
+
+    // Label background
+    const label = `${d.object.toUpperCase()}  ${d.distance}`;
+    octx.font = 'bold 13px Inter, sans-serif';
+    const tw  = octx.measureText(label).width;
+    octx.fillStyle = 'rgba(0,0,0,0.6)';
+    octx.fillRect(sx, sy - 22, tw + 10, 20);
+
+    // Label text
+    octx.fillStyle = '#fff';
+    octx.fillText(label, sx + 5, sy - 7);
+  });
+}
+
+function renderSteps(stepsArr, current) {
+  if (!stepsArr.length) {
+    stepsList.innerHTML = `<div class="empty-state">No route steps available</div>`;
+    return;
+  }
+  stepsList.innerHTML = stepsArr.map((s, i) => `
+    <div class="step ${i === current ? 'active' : i < current ? 'done' : ''}">
+      <div class="step-num"></div>
+      <div class="step-text">${s.text || s.instruction}</div>
+    </div>`
+  ).join('');
+}
+
+function renderRouteOnMap(route) {
+  if (!map || !directionsRenderer) return;
+  const svc = new google.maps.DirectionsService();
+  svc.route({
+    origin: { lat: gpsPos.lat, lng: gpsPos.lng },
+    destination: destInput.value.trim(),
+    travelMode: google.maps.TravelMode.WALKING,
+  }, (result, status) => {
+    if (status === 'OK') directionsRenderer.setDirections(result);
+  });
+}
+
+// ── Camera ───────────────────────────────────────────────
+camToggleBtn.addEventListener('click', () => stream ? stopCamera() : startCamera());
+camFlipBtn.addEventListener('click', () => {
+  facingMode = facingMode === 'environment' ? 'user' : 'environment';
+  if (stream) { stopCamera(); startCamera(); }
+});
+
+async function startCamera() {
+  if (stream) return; // Already running
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode, width: { ideal: 1280 }, height: { ideal: 720 } }
+    });
+    video.srcObject = stream;
+    video.parentElement.classList.add('live');
+    camToggleBtn.textContent = '⏹ Stop Camera';
+    camToggleBtn.classList.add('active');
+    startFrameLoop(); // Start processing frames
+  } catch(e) {
+    console.warn('Cam:', e);
+    setGuidance('Camera access denied or unavailable.', 'medium', '📷');
+  }
+}
+
+function stopCamera() {
+  stopFrameLoops();
+  isSendingDetect  = false;
+  isSendingGuidance = false;
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null;
+  video.srcObject = null;
+  video.parentElement.classList.remove('live');
+  octx.clearRect(0, 0, overlay.width, overlay.height); // wipe overlay on stop
+  camToggleBtn.textContent = '▶ Start Camera';
+  camToggleBtn.classList.remove('active');
+}
+
+// ── Audio ────────────────────────────────────────────────
+function playBase64Audio(b64) {
+  const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const audio = new Audio(URL.createObjectURL(new Blob([bytes], { type: 'audio/mpeg' })));
+  audio.play();
+}
+
+function speak(text) {
+  if ('speechSynthesis' in window) {
+    const utt = new SpeechSynthesisUtterance(text);
+    utt.rate = 1.0;
+    speechSynthesis.speak(utt);
+  }
+}
+
+// ── Voice Logic ──────────────────────────────────────────
+micDestBtn.addEventListener('click', () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) return alert('Speech recognition not supported');
+  const rec = new SR();
+  rec.start();
+  micDestBtn.textContent = '⏺';
+  rec.onresult = e => { destInput.value = e.results[0][0].transcript; startNavigation(); };
+  rec.onend = () => micDestBtn.textContent = '🎙️';
+});
+
+micBtn.addEventListener('mousedown', startRecording);
+micBtn.addEventListener('mouseup', stopRecording);
+micBtn.addEventListener('touchstart', startRecording);
+micBtn.addEventListener('touchend', stopRecording);
+
+async function startRecording() {
+  micBtn.classList.add('recording');
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioChunks = [];
+    mediaRecorder = new MediaRecorder(s);
+    mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+    mediaRecorder.start();
+  } catch(e) { micBtn.classList.remove('recording'); }
+}
+
+async function stopRecording() {
+  micBtn.classList.remove('recording');
+  if (!mediaRecorder || mediaRecorder.state !== 'recording') return;
+  mediaRecorder.stop();
+  mediaRecorder.onstop = async () => {
+    const form = new FormData();
+    form.append('audio', new Blob(audioChunks, { type: 'audio/webm' }), 'v.webm');
+    try {
+      const res = await fetch(`${API}/voice/transcribe`, { method: 'POST', body: form }).then(r => r.json());
+      if (res.text) { destInput.value = res.text; startNavigation(); }
+    } catch(e) {}
+    mediaRecorder.stream.getTracks().forEach(t => t.stop());
+  };
+}
+
+function darkMapStyles() {
+  return [
+    { elementType: 'geometry',         stylers: [{ color: '#0f172a' }] },
+    { elementType: 'labels.text.fill', stylers: [{ color: '#94a3b8' }] },
+    { elementType: 'labels.text.stroke',stylers:[{ visibility: 'off' }] },
+    { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#1e293b' }] },
+    { featureType: 'road', elementType: 'geometry.stroke', stylers: [{ color: '#0f172a' }] },
+    { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#334155' }] },
+    { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#0c1a2e' }] },
+    { featureType: 'poi',  elementType: 'geometry', stylers: [{ color: '#1e2a3a' }] },
+    { featureType: 'transit', elementType: 'geometry', stylers: [{ color: '#1e293b' }] },
+  ];
+}
+</script>
+</body>
+</html>
